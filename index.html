@@ -16,15 +16,34 @@
     <div class="company-box"><small data-ar="النظام المحاسبي" data-en="Accounting System">النظام المحاسبي</small><strong>MOSTAFA MYTH</strong><em>LIVE • FIREBASE CLOUD</em></div>
     <nav>
       <button class="nav active" data-view="home">⌂ <span data-ar="الرئيسية" data-en="Dashboard">الرئيسية</span></button>
-      <button class="nav" data-view="tree">⌘ <span data-ar="شجرة الحسابات" data-en="Chart of Accounts">شجرة الحسابات</span></button>
-      <button class="nav" data-view="journal">▤ <span data-ar="قيود اليومية" data-en="Journal Entries">قيود اليومية</span></button>
-      <button class="nav" data-view="ledger">▥ <span data-ar="الأستاذ العام" data-en="General Ledger">الأستاذ العام</span></button>
-      <button class="nav" data-view="trial">◫ <span data-ar="ميزان المراجعة" data-en="Trial Balance">ميزان المراجعة</span></button>
-      <button class="nav" data-view="statements">▦ <span data-ar="القوائم المالية" data-en="Financial Statements">القوائم المالية</span></button>
-      <button class="nav" data-view="reports">▤ <span data-ar="التقارير" data-en="Reports">التقارير</span></button>
+      <button class="nav financial-parent" id="financialAffairsNav" data-view="financialAffairs">▣ <span data-ar="الشئون المالية" data-en="Financial Affairs">الشئون المالية</span><b class="financial-chevron">⌄</b></button>
+      <div id="financialAffairsSubnav" class="financial-subnav" aria-hidden="true">
+        <button data-financial-module="tree">1. شجرة الحسابات</button>
+        <button data-financial-module="journal">2. قيود اليومية</button>
+        <button data-financial-module="ledger">3. الأستاذ العام</button>
+        <button data-financial-module="trial">4. ميزان المراجعة</button>
+        <button data-financial-module="statements">5. القوائم المالية</button>
+        <button data-financial-module="reports">6. التقارير المالية</button>
+      </div>
       <button class="nav" data-view="customers">♙ <span data-ar="العملاء والمبيعات" data-en="Customers & Sales">العملاء والمبيعات</span></button>
+      <button class="nav admin-parent" id="adminAffairsNav" data-view="adminAffairs">▣ <span data-ar="الشئون الإدارية" data-en="Administrative Affairs">الشئون الإدارية</span><b class="admin-chevron">⌄</b></button>
+      <div id="adminAffairsSubnav" class="admin-subnav" aria-hidden="true">
+        <button data-admin-module="companies">1. الشركات</button>
+        <button data-admin-module="departments">2. الأقسام + المسميات</button>
+        <button data-admin-module="shifts">3. الورديات (8-5، جمعة+سبت إجازة)</button>
+        <button data-admin-module="leaveTypes">4. أنواع الإجازات (30 يوم سنوية)</button>
+        <button data-admin-module="employees">5. الموظفين</button>
+        <button data-admin-module="contracts">6. العقود</button>
+        <button data-admin-module="attendance">7. الحضور</button>
+        <button data-admin-module="leaveRequests">8. طلبات الإجازات</button>
+        <button data-admin-module="payroll">9. الرواتب</button>
+      </div>
       <button class="nav" data-view="adminDocs">▣ <span data-ar="النماذج الإدارية" data-en="Administrative Forms">النماذج الإدارية</span></button>
     </nav>
+    <div class="firebase-user-bar" id="firebaseUserBar">
+      <span id="firebaseUserEmail" title="">غير مسجل</span>
+      <button id="firebaseLogoutBtn" class="soft-btn" type="button">خروج</button>
+    </div>
     <div class="side-bottom">
       <button id="langBtn" class="soft-btn">EN</button><button id="themeBtn" class="soft-btn">☾</button>
       <button id="backupBtn" class="soft-btn" title="Backup">⇩</button>
@@ -39,7 +58,7 @@
     </header>
 
     <section id="home" class="view active">
-      <div class="hero program-hero"><div class="program-hero-content"><span class="pill">ACCOUNTING SYSTEM</span><h2 class="program-title" data-ar="MOSTAFA MYTH" data-en="MOSTAFA MYTH">MOSTAFA MYTH</h2><p class="program-subtitle" data-ar="نظام المحاسبة والإدارة المالية" data-en="Accounting & Financial Management System">نظام المحاسبة والإدارة المالية</p></div></div>
+      <div class="hero program-hero"><div class="program-hero-overlay"></div><div class="program-hero-content"><span class="pill">ACCOUNTING SYSTEM</span><h2 class="program-title" data-ar="MOSTAFA'S MYTH" data-en="MOSTAFA'S MYTH"><span class="mostafa-name">MOSTAFA'S</span> <span class="myth-name">MYTH</span></h2><p class="program-subtitle" data-ar="نظام المحاسبة والإدارة المالية" data-en="Accounting & Financial Management System">نظام المحاسبة والإدارة المالية</p></div></div>
       <div class="stats" id="stats"></div>
       <div class="home-grid"><div class="panel"><div class="panel-head"><h3 data-ar="آخر القيود" data-en="Recent Entries">آخر القيود</h3><button class="link-btn" onclick="openView('journal')" data-ar="عرض الكل" data-en="View all">عرض الكل</button></div><div id="recent"></div></div>
       <div class="panel"><div class="panel-head"><h3 data-ar="هيكل الحسابات" data-en="Account Structure">هيكل الحسابات</h3><button class="link-btn" onclick="openView('tree')" data-ar="فتح الشجرة" data-en="Open tree">فتح الشجرة</button></div><div id="miniTree"></div></div></div>
@@ -83,7 +102,7 @@
       <div id="statementArea" class="panel table-panel"></div>
     </section>
     <section id="reports" class="view">
-      <div class="section-head"><div><span class="kicker">REPORTS</span><h2 data-ar="التقارير" data-en="Reports">التقارير</h2><p data-ar="تقارير تحليلية ومحاسبية مباشرة من البيانات." data-en="Live accounting and analytical reports.">تقارير تحليلية ومحاسبية مباشرة من البيانات.</p></div><div class="section-export-actions"><button type="button" class="soft-btn" data-section-print="reports">🖨 <span data-ar="طباعة" data-en="Print">طباعة</span></button><button type="button" class="soft-btn" data-section-excel="reports">📊 <span>Excel</span></button><button type="button" class="soft-btn" data-section-pdf="reports">📄 <span>PDF</span></button></div></div>
+      <div class="section-head"><div><span class="kicker">REPORTS</span><h2 data-ar="التقارير المالية" data-en="Financial Reports">التقارير المالية</h2><p data-ar="تقارير تحليلية ومحاسبية مباشرة من البيانات." data-en="Live accounting and analytical reports.">تقارير تحليلية ومحاسبية مباشرة من البيانات.</p></div><div class="section-export-actions"><button type="button" class="soft-btn" data-section-print="reports">🖨 <span data-ar="طباعة" data-en="Print">طباعة</span></button><button type="button" class="soft-btn" data-section-excel="reports">📊 <span>Excel</span></button><button type="button" class="soft-btn" data-section-pdf="reports">📄 <span>PDF</span></button></div></div>
       <div class="report-tabs" id="reportTabs">
         <button class="report-tab active" data-report="trial" data-ar="ميزان المراجعة" data-en="Trial Balance">ميزان المراجعة</button>
         <button class="report-tab" data-report="balances" data-ar="أرصدة الحسابات" data-en="Account Balances">أرصدة الحسابات</button>
@@ -92,6 +111,25 @@
       </div>
       <div class="report-filters panel"><label data-ar="من تاريخ" data-en="From">من تاريخ</label><input type="date" id="repFrom"><label data-ar="إلى تاريخ" data-en="To">إلى تاريخ</label><input type="date" id="repTo"><label data-ar="المستوى" data-en="Level">المستوى</label><select id="repLevel"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option></select><label class="check-inline"><input type="checkbox" id="repHideZero"><span data-ar="إخفاء الأرصدة الصفرية" data-en="Hide zero balances">إخفاء الأرصدة الصفرية</span></label></div>
       <div id="reportArea" class="panel table-panel"></div>
+    </section>
+    <section id="adminAffairs" class="view">
+      <div class="section-head">
+        <div><span class="kicker">ADMINISTRATIVE AFFAIRS</span><h2 data-ar="الشئون الإدارية" data-en="Administrative Affairs">الشئون الإدارية</h2><p data-ar="إدارة الشركات والموظفين والدوام والإجازات والعقود والرواتب في مسار مترابط." data-en="Manage companies, employees, schedules, leave, contracts and payroll in one linked workflow.">إدارة الشركات والموظفين والدوام والإجازات والعقود والرواتب في مسار مترابط.</p></div>
+      </div>
+      <div class="admin-flow panel">
+        <div class="admin-flow-track">
+          <button class="admin-flow-step active" data-admin-module="companies"><span>1</span><b>الشركات</b></button><i>↓</i>
+          <button class="admin-flow-step" data-admin-module="departments"><span>2</span><b>الأقسام + المسميات</b></button><i>↓</i>
+          <button class="admin-flow-step" data-admin-module="shifts"><span>3</span><b>الورديات</b></button><i>↓</i>
+          <button class="admin-flow-step" data-admin-module="leaveTypes"><span>4</span><b>أنواع الإجازات</b></button><i>↓</i>
+          <button class="admin-flow-step" data-admin-module="employees"><span>5</span><b>الموظفين</b></button><i>↓</i>
+          <button class="admin-flow-step" data-admin-module="contracts"><span>6</span><b>العقود</b></button><i>↓</i>
+          <button class="admin-flow-step" data-admin-module="attendance"><span>7</span><b>الحضور</b></button><i>↓</i>
+          <button class="admin-flow-step" data-admin-module="leaveRequests"><span>8</span><b>طلبات الإجازات</b></button><i>↓</i>
+          <button class="admin-flow-step" data-admin-module="payroll"><span>9</span><b>الرواتب</b></button>
+        </div>
+      </div>
+      <div id="adminAffairsArea"></div>
     </section>
     <section id="adminDocs" class="view">
       <div class="section-head">
@@ -151,5 +189,5 @@
 <div id="treeContextMenu" class="tree-context-menu"></div>
 <div id="ledgerContextMenu" class="tree-context-menu ledger-context-menu"></div>
 <div class="modal-back" id="modalBack"><div class="modal" id="modal"></div></div>
-<script src="js/data.js"></script><script type="module" src="js/firebase-init.js"></script><script type="module" src="js/app.js"></script>
+<script src="js/data.js"></script><script src="js/qr.js"></script><script type="module" src="js/firebase-init.js"></script><script type="module" src="js/app.js"></script>
 </body></html>
