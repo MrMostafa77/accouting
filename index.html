@@ -38,6 +38,10 @@
         <button data-admin-module="leaveRequests">8. طلبات الإجازات</button>
         <button data-admin-module="payroll">9. الرواتب</button>
       </div>
+      <button class="nav" data-view="sales">◈ <span data-ar="المبيعات" data-en="Sales">المبيعات</span></button>
+      <button class="nav" data-view="inventory">◈ <span data-ar="المخزون" data-en="Inventory">المخزون</span></button>
+      <button class="nav" data-view="assets">◈ <span data-ar="الأصول" data-en="Assets">الأصول</span></button>
+      <button class="nav" data-view="costCenters">◈ <span data-ar="مراكز التكلفة" data-en="Cost Centers">مراكز التكلفة</span></button>
       <button class="nav" data-view="adminDocs">▣ <span data-ar="النماذج الإدارية" data-en="Administrative Forms">النماذج الإدارية</span></button>
     </nav>
     <div class="firebase-user-bar" id="firebaseUserBar">
@@ -170,6 +174,10 @@
       </div>
       <div id="adminDocArea" class="admin-doc-area"></div>
     </section>
+    <section id="sales" class="view"><div class="section-head"><div><h2 data-ar="المبيعات" data-en="Sales">المبيعات</h2></div></div><div class="module-body"></div></section>
+    <section id="inventory" class="view"><div class="section-head"><div><h2 data-ar="المخزون" data-en="Inventory">المخزون</h2></div></div><div class="module-body"></div></section>
+    <section id="assets" class="view"><div class="section-head"><div><h2 data-ar="الأصول" data-en="Assets">الأصول</h2></div></div><div class="module-body"></div></section>
+    <section id="costCenters" class="view"><div class="section-head"><div><h2 data-ar="مراكز التكلفة" data-en="Cost Centers">مراكز التكلفة</h2></div></div><div class="module-body"></div></section>
     <section id="customers" class="view">
       <div class="section-head"><div><span class="kicker">CUSTOMERS • SALES</span><h2 data-ar="العملاء والمبيعات" data-en="Customers & Sales">العملاء والمبيعات</h2><p data-ar="إدارة العملاء وأوامر البيع والفواتير الضريبية والتحصيل مع الربط المحاسبي." data-en="Manage customers, sales orders, tax invoices and collections with accounting links.">إدارة العملاء وأوامر البيع والفواتير الضريبية والتحصيل مع الربط المحاسبي.</p></div><div><button class="gold-btn" onclick="openCustomerModal()">＋ <span data-ar="عميل جديد" data-en="New Customer">عميل جديد</span></button> <button class="gold-btn" onclick="openSalesOrderModal()">＋ <span data-ar="أمر بيع" data-en="Sales Order">أمر بيع</span></button> <button class="gold-btn" onclick="openInvoiceModal()">＋ <span data-ar="فاتورة ضريبية" data-en="Tax Invoice">فاتورة ضريبية</span></button></div></div>
       <div class="report-tabs" id="customerTabs"><button class="report-tab active" data-customer-tab="customers" data-ar="العملاء" data-en="Customers">العملاء</button><button class="report-tab" data-customer-tab="orders" data-ar="أوامر البيع" data-en="Sales Orders">أوامر البيع</button><button class="report-tab" data-customer-tab="invoices" data-ar="الفواتير الضريبية" data-en="Tax Invoices">الفواتير الضريبية</button><button class="report-tab" data-customer-tab="collections" data-ar="التحصيلات" data-en="Collections">التحصيلات</button></div>
@@ -189,5 +197,5 @@
 <div id="treeContextMenu" class="tree-context-menu"></div>
 <div id="ledgerContextMenu" class="tree-context-menu ledger-context-menu"></div>
 <div class="modal-back" id="modalBack"><div class="modal" id="modal"></div></div>
-<script src="js/data.js"></script><script src="js/qr.js"></script><script src="js/store.js"></script><script type="module" src="js/firebase-init.js?v=2"></script><script type="module" src="js/app.js?v=3"></script>
+<script src="js/data.js"></script><script src="js/qr.js"></script><script src="js/store.js"></script><script type="module" src="js/firebase-init.js?v=2"></script><script type="module" src="js/app.js?v=4"></script>
 </body></html>
