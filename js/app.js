@@ -35,13 +35,21 @@ let db={
 // as a short-lived cache/fallback while the cloud document is being loaded.
 const CLOUD_DOC=FB.doc(FB.firestore,'accountingData','main');
 let cloudStamp=null, conflictLocked=false, saveChain=Promise.resolve();
+const STORE=window.createStore(FB);
+// تحويل الشكل القديم (كل القيود داخل main) مع نسخة احتياطية تلقائية
+const migrate=()=>STORE.write(old=>old&&Array.isArray(old.journal)?{...old,updatedAt:new Date().toISOString()}:null);
 async function hydrateFromFirestore(){
   try{
-    const snap=await FB.getDoc(CLOUD_DOC);
+    let snap=await FB.getDoc(CLOUD_DOC);
+    if(snap.exists()&&Array.isArray(snap.data().journal)){
+      try{ await migrate(); snap=await FB.getDoc(CLOUD_DOC); }catch(e){ console.error('Storage split failed:',e); window.__splitError=e; }
+    }
     if(snap.exists()){
       const cloud=snap.data();
       db.accounts=Array.isArray(cloud.accounts)?cloud.accounts.map(x=>({...x})):[];
-      db.journal=Array.isArray(cloud.journal)?cloud.journal.map(x=>({...x})):[];
+      const journal=await STORE.read(cloud);
+      if(!journal) return hydrateFromFirestore();
+      db.journal=journal;
       db.customers=Array.isArray(cloud.customers)?cloud.customers.map(x=>({...x})):[];
       db.salesOrders=Array.isArray(cloud.salesOrders)?cloud.salesOrders.map(x=>({...x})):[];
       db.invoices=Array.isArray(cloud.invoices)?cloud.invoices.map(x=>({...x})):[];
@@ -52,7 +60,7 @@ async function hydrateFromFirestore(){
     }
     const seed={accounts:db.accounts,journal:db.journal,customers:db.customers,salesOrders:db.salesOrders,invoices:db.invoices,collections:db.collections,adminAffairs:window.__adminCloudSeed||null,createdBy:firebaseUser.uid,createdAt:new Date().toISOString()};
     seed.updatedAt=seed.createdAt;
-    await FB.setDoc(CLOUD_DOC,seed); cloudStamp=seed.updatedAt;
+    await STORE.write(()=>seed); cloudStamp=seed.updatedAt;
     return true;
   }catch(err){
     console.error('Firestore load failed:',err);
@@ -78,15 +86,18 @@ db.customers=db.customers||[];db.salesOrders=db.salesOrders||[];db.invoices=db.i
 // other users immediately, without a refresh.
 if(!window.__realtimeSyncStarted){
   window.__realtimeSyncStarted=true;
-  window.__realtimeUnsubscribe=FB.onSnapshot(CLOUD_DOC,{includeMetadataChanges:false},(snap)=>{
+  window.__realtimeUnsubscribe=FB.onSnapshot(CLOUD_DOC,{includeMetadataChanges:false},async(snap)=>{
     if(!snap.exists()) return;
     const cloud=snap.data()||{};
     const incomingStamp=cloud.updatedAt||null;
     // Ignore only our own already-applied write. Every different cloud version is
     // applied, including deletes (empty arrays are valid and must propagate).
-    if(incomingStamp && incomingStamp===cloudStamp) return;
+    if(incomingStamp && (incomingStamp===cloudStamp||STORE.own.has(incomingStamp))) return;
+    const seq=window.__syncSeq=(window.__syncSeq||0)+1;
+    let journal; try{ journal=await STORE.read(cloud); }catch(e){ console.error('Sync read failed:',e); return; }
+    if(!journal||seq!==window.__syncSeq) return;
     db.accounts=Array.isArray(cloud.accounts)?cloud.accounts.map(x=>({...x})):[];
-    db.journal=Array.isArray(cloud.journal)?cloud.journal.map(x=>({...x})):[];
+    db.journal=journal;
     db.customers=Array.isArray(cloud.customers)?cloud.customers.map(x=>({...x})):[];
     db.salesOrders=Array.isArray(cloud.salesOrders)?cloud.salesOrders.map(x=>({...x})):[];
     db.invoices=Array.isArray(cloud.invoices)?cloud.invoices.map(x=>({...x})):[];
@@ -132,17 +143,20 @@ function showConflict(){
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(db));}catch(err){console.warn('Local cache unavailable',err);}
   const payload={accounts:db.accounts,journal:db.journal,customers:db.customers||[],salesOrders:db.salesOrders||[],invoices:db.invoices||[],collections:db.collections||[],adminAffairs:(typeof window.__adminGetState==='function'?window.__adminGetState():window.__adminCloudSeed||null),updatedBy:firebaseUser.uid,updatedAt:new Date().toISOString()};
-  // A single Firestore document is capped at 1 MiB — warn early, refuse before a silent failure.
-  const bytes=new TextEncoder().encode(JSON.stringify(payload)).length;
-  if(bytes>1000000){toast(arEn("حجم البيانات وصل حد قاعدة البيانات (1 ميجا). لم يتم الحفظ — خذ نسخة احتياطية وتواصل لتقسيم البيانات.","Data reached the database size limit (1 MB). Not saved — take a backup and split the data."));return false;}
-  if(bytes>700000&&!window.__sizeWarned){window.__sizeWarned=true;setTimeout(()=>toast(arEn("تنبيه: حجم البيانات تجاوز 70% من حد قاعدة البيانات. خذ نسخة احتياطية وخطّط لتقسيم البيانات.","Notice: data is over 70% of the database size limit. Take a backup and plan to split the data.")),2500);}
   if(conflictLocked){showConflict();return false;}
+  payload.journal=db.journal.map(x=>({...x}));
   saveChain=saveChain.then(async()=>{
-    const snap=await FB.getDoc(CLOUD_DOC);
-    if(snap.exists()&&cloudStamp&&snap.data().updatedAt&&snap.data().updatedAt!==cloudStamp){showConflict();return;}
-    await FB.setDoc(CLOUD_DOC,payload); cloudStamp=payload.updatedAt;
+    await STORE.write(old=>{
+      if(old&&cloudStamp&&old.updatedAt&&old.updatedAt!==cloudStamp) throw new Error('conflict');
+      return payload;
+    });
+    cloudStamp=payload.updatedAt;
     toast(arEn('تم حفظ البيانات في قاعدة البيانات السحابية','Data saved to cloud database'));
-  }).catch(err=>{console.error('Firestore save failed:',err);toast(arEn('فشل حفظ البيانات سحابياً — لم يتم اعتماد التعديل','Cloud save failed — change was not committed'));});
+  }).catch(err=>{
+    if(err.message==='conflict'){showConflict();return;}
+    console.error('Firestore save failed:',err);
+    toast(/too-big/.test(err.message)?arEn('لم يتم الحفظ: البيانات وصلت حد التخزين','Not saved: storage limit reached'):arEn('فشل حفظ البيانات سحابياً — لم يتم اعتماد التعديل','Cloud save failed — change was not committed'));
+  });
   return true;
 }
 window.saveCloud=save;
