@@ -257,7 +257,7 @@ function renderModule(v){
 }
 function openView(v){
  currentView=v;$$(".view").forEach(x=>x.classList.toggle("active",x.id===v));$$(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===v));
- const financialViews=["tree","journal","ledger","trial","statements","reports"];
+ const financialViews=["tree","journal","ledger","trial","statements","reports","inventory","assets","costCenters"];
  if(financialViews.includes(v)){
    const parent=$("#financialAffairsNav"); if(parent)parent.classList.add("active");
    const sub=$("#financialAffairsSubnav"); if(sub){sub.classList.add("show");sub.setAttribute("aria-hidden","false");}
