@@ -1187,6 +1187,7 @@ function init(){
  $("#modalBack").addEventListener("click",e=>{if(e.target.id==="modalBack")closeModal()});
  $$(".nav").forEach(n=>n.onclick=()=>{
    if(n.dataset.view==="financialAffairs"){
+     if($("#financialAffairsSubnav")?.classList.contains("show")){toggleFinancialSub(false);return;}
      toggleFinancialSub(true);
      openView("tree");
      return;
@@ -1444,7 +1445,7 @@ function empGet(){const o={...employeeDefaults};Object.keys(o).forEach(k=>{const
  function toggleSub(open){const s=q('adminAffairsSubnav'),n=q('adminAffairsNav');if(!s||!n)return;s.classList.toggle('show',open??!s.classList.contains('show'));s.setAttribute('aria-hidden',String(!s.classList.contains('show')));n.classList.toggle('expanded',s.classList.contains('show'))}
  document.addEventListener('DOMContentLoaded',()=>{
    const nav=q('adminAffairsNav');
-   if(nav)nav.addEventListener('click',()=>{toggleSub(true);setModule(active);});
+   if(nav)nav.addEventListener('click',()=>{const open=!q('adminAffairsSubnav')?.classList.contains('show');toggleSub(open);if(open)setModule(active);});
    document.querySelectorAll('.nav:not(#adminAffairsNav):not(#financialAffairsNav)').forEach(b=>b.addEventListener('click',()=>toggleSub(false)));
    document.querySelectorAll('#adminAffairsSubnav [data-admin-module], #adminAffairs .admin-flow-step').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();toggleSub(true);setModule(b.dataset.adminModule)}));
    document.addEventListener('click',e=>{const del=e.target.closest('.admin-delete');if(!del)return;const kind=del.dataset.adminDelete,id=del.dataset.id;if(!A[kind])return;if(!confirm('هل تريد حذف هذا السجل؟'))return;A[kind]=A[kind].filter(x=>x.id!==id);if(kind==='departments')A.positions=A.positions.filter(x=>x.departmentId!==id);if(kind==='employees'){A.contracts=A.contracts.filter(x=>x.employeeId!==id);A.attendance=A.attendance.filter(x=>x.employeeId!==id);A.leaveRequests=A.leaveRequests.filter(x=>x.employeeId!==id)}save();renders[active]?.();toast('تم الحذف')});
