@@ -17,17 +17,7 @@
     <nav>
       <button class="nav active" data-view="home">⌂ <span data-ar="الرئيسية" data-en="Dashboard">الرئيسية</span></button>
       <button class="nav financial-parent" id="financialAffairsNav" data-view="financialAffairs">▣ <span data-ar="الشئون المالية" data-en="Financial Affairs">الشئون المالية</span><b class="financial-chevron">⌄</b></button>
-      <div id="financialAffairsSubnav" class="financial-subnav" aria-hidden="true">
-        <button data-financial-module="tree">1. شجرة الحسابات</button>
-        <button data-financial-module="journal">2. قيود اليومية</button>
-        <button data-financial-module="ledger">3. الأستاذ العام</button>
-        <button data-financial-module="trial">4. ميزان المراجعة</button>
-        <button data-financial-module="statements">5. القوائم المالية</button>
-        <button data-financial-module="reports">6. التقارير المالية</button>
-        <button data-financial-module="inventory">7. المخزون</button>
-        <button data-financial-module="assets">8. الأصول</button>
-        <button data-financial-module="costCenters">9. مراكز التكلفة</button>
-      </div>
+      <div id="financialAffairsSubnav" class="financial-subnav" aria-hidden="true"><details class="fin-group"><summary>1. دليل الحسابات</summary><button data-financial-module="tree">شجرة الحسابات</button><button data-financial-module="costCenters">مراكز التكلفة</button></details><details class="fin-group"><summary>2. المعاملات</summary><button data-financial-module="journal" data-jt="افتتاحي">القيود الافتتاحية</button><button data-financial-module="journal" data-jt="daily">قيود يومية</button><button data-financial-module="journal" data-jt="إقفال">قيود الإقفال</button><button data-financial-module="soon">السندات</button><button data-financial-module="ledger">استعلام: الأستاذ العام</button><button data-financial-module="trial">استعلام: ميزان المراجعة</button></details><details class="fin-group"><summary>3. الأصول</summary><button data-financial-module="soon">مجموعات الأصول</button><button data-financial-module="assets" data-sub="def">تعريف الأصل</button><button data-financial-module="assets" data-sub="dep">الإهلاكات</button><button data-financial-module="assets" data-sub="rep">تقارير</button></details><details class="fin-group"><summary>4. المخزون</summary><button data-financial-module="soon">تعريف المجموعات</button><button data-financial-module="soon">تعريف الفئات</button><button data-financial-module="inventory" data-sub="item">تعريف الأصناف</button><button data-financial-module="soon">تعريف الموردين</button><button data-financial-module="soon">حسابات الموردين</button><button data-financial-module="inventory" data-sub="in">الوارد</button><button data-financial-module="inventory" data-sub="out">المنصرف</button><button data-financial-module="inventory" data-sub="moves">حركات المخزون</button><button data-financial-module="inventory" data-sub="count">الجرد المخزني</button><button data-financial-module="inventory" data-sub="rep">تقارير</button></details><button data-financial-module="statements">5. القوائم المالية</button><button data-financial-module="reports">6. التقارير المالية</button></div>
       <button class="nav" data-view="customers">♙ <span data-ar="العملاء والمبيعات" data-en="Customers & Sales">العملاء والمبيعات</span></button>
       <button class="nav admin-parent" id="adminAffairsNav" data-view="adminAffairs">▣ <span data-ar="الشئون الإدارية" data-en="Administrative Affairs">الشئون الإدارية</span><b class="admin-chevron">⌄</b></button>
       <div id="adminAffairsSubnav" class="admin-subnav" aria-hidden="true">
@@ -173,7 +163,7 @@
       </div>
       <div id="adminDocArea" class="admin-doc-area"></div>
     </section>
-    <section id="inventory" class="view"><div class="section-head"><div><h2 data-ar="المخزون" data-en="Inventory">المخزون</h2></div></div><div class="module-body"></div></section>
+    <section id="soon" class="view"><div class="panel" style="padding:24px"><h2 id="soonTitle"></h2><p>الشاشة دي لسه ما اتعملتش.</p></div></section> <section id="inventory" class="view"><div class="section-head"><div><h2 data-ar="المخزون" data-en="Inventory">المخزون</h2></div></div><div class="module-body"></div></section>
     <section id="assets" class="view"><div class="section-head"><div><h2 data-ar="الأصول" data-en="Assets">الأصول</h2></div></div><div class="module-body"></div></section>
     <section id="costCenters" class="view"><div class="section-head"><div><h2 data-ar="مراكز التكلفة" data-en="Cost Centers">مراكز التكلفة</h2></div></div><div class="module-body"></div></section>
     <section id="customers" class="view">
@@ -196,4 +186,4 @@
 <div id="ledgerContextMenu" class="tree-context-menu ledger-context-menu"></div>
 <div class="modal-back" id="modalBack"><div class="modal" id="modal"></div></div>
 <script src="js/data.js"></script><script src="js/qr.js"></script><script src="js/store.js"></script><script type="module" src="js/firebase-init.js?v=2"></script><script type="module" src="js/app.js?v=6"></script>
-</body></html>
+<script src="js/menu.js"></script> </body></html>

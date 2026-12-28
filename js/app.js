@@ -257,7 +257,7 @@ function renderModule(v){
 }
 function openView(v){
  currentView=v;$$(".view").forEach(x=>x.classList.toggle("active",x.id===v));$$(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===v));
- const financialViews=["tree","journal","ledger","trial","statements","reports","inventory","assets","costCenters"];
+ const financialViews=["soon","tree","journal","ledger","trial","statements","reports","inventory","assets","costCenters"];
  if(financialViews.includes(v)){
    const parent=$("#financialAffairsNav"); if(parent)parent.classList.add("active");
    const sub=$("#financialAffairsSubnav"); if(sub){sub.classList.add("show");sub.setAttribute("aria-hidden","false");}
@@ -444,7 +444,7 @@ function entryGroups(){
  return [...map.entries()].map(([entry,lines])=>({entry,lines,date:lines[0].date,desc:lines[0].desc,invoice:lines[0].invoice,debit:lines.reduce((s,x)=>s+x.debit,0),credit:lines.reduce((s,x)=>s+x.credit,0)})).sort((a,b)=>Number(a.entry)-Number(b.entry));
 }
 function journalFilteredGroups(){
- return entryGroups();
+ const t=window.__jt; return entryGroups().filter(g=>{const x=g.lines[0].type;return !t||(t==='daily'?x!=='افتتاحي'&&x!=='إقفال':x===t)});
 }
 function renderJournal(){
  const groups=journalFilteredGroups();
@@ -549,7 +549,7 @@ window.openJournalModal=(entry=null)=>{
    <div class="inline-entry-bottom"><button class="soft-btn" id="addLine">＋ ${arEn('إضافة سطر','Add line')}</button><div id="balanceBox" class="balance-box"></div></div>
    <div class="inline-save-row"><button class="gold-btn big-save" id="saveJournal">✓ ${arEn('حفظ القيد','Save entry')}</button></div>
  </div>`;
- $('#jType').value=old?.lines?.[0]?.type||'يومية';
+ $('#jType').value=old?.lines?.[0]?.type||(window.__jt&&window.__jt!=='daily'?window.__jt:'يومية');
  const container=$('#jLines');
  function addLine(line={code:'',debit:0,credit:0}){
   const d=document.createElement('tr'); d.className='journal-input-row';

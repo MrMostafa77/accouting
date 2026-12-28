@@ -301,3 +301,16 @@ body.light :is(#inventory,#assets,#costCenters) .module-body select option{backg
 :is(#inventory,#assets,#costCenters) .module-body :is(th,td){padding:11px 14px;text-align:start;border-bottom:1px solid var(--line)}
 :is(#inventory,#assets,#costCenters) .module-body th{color:var(--muted);background:rgba(255,255,255,.035);white-space:nowrap}
 :is(#inventory,#assets,#costCenters) .module-body tbody tr:hover{background:rgba(217,168,62,.07)}
+
+.fin-group summary{cursor:pointer;padding:9px 12px;font:700 12px Cairo,Arial,sans-serif;color:var(--gold2)}
+body.light .fin-group summary{color:#8a6114}
+.fin-group button{padding-inline-start:26px!important}
+#inventory[data-sub="item"] .module-body>:not(:nth-child(-n+2)),
+#inventory[data-sub="in"] .module-body>:not(:nth-child(3)),
+#inventory[data-sub="out"] .module-body>:not(:nth-child(3)),
+#inventory[data-sub="moves"] .module-body>:not(:nth-child(4)),
+#inventory[data-sub="count"] .module-body>:not(:nth-child(2)),
+#inventory[data-sub="rep"] .module-body>:not(:nth-child(2)):not(:nth-child(5)),
+#assets[data-sub="def"] .module-body>:not(:nth-child(1)):not(:nth-child(3)),
+#assets[data-sub="dep"] .module-body>:not(:nth-child(2)):not(:nth-child(5)),
+#assets[data-sub="rep"] .module-body>:nth-child(-n+2){display:none}
