@@ -209,11 +209,13 @@ function assetGroups(){
 }
 const monthEnd=m=>{const [y,n]=m.split('-').map(Number); return `${m}-${String(new Date(y,n,0).getDate()).padStart(2,'0')}`;};
 // الأقساط المستحقة للشهور المطلوبة (كل أصل + شهر يُقيَّد مرة واحدة فقط)
-function depDue(months){
+let depScope='';
+const inScope=a=>!depScope||depScope==='g:'+a.group||depScope==='a:'+a.id;
+function depDue(months,pick=()=>true){
   const isExp=c=>String(c).startsWith('53406'), expEntries=new Set(db.journal.filter(x=>!x.assetId&&isExp(x.code)&&Number(x.debit)>0).map(x=>x.entry+'|'+x.date));
   const manual=new Set(db.journal.filter(x=>!x.assetId&&Number(x.credit)>0&&String(x.code).startsWith('113')&&expEntries.has(x.entry+'|'+x.date)).map(x=>x.code+'|'+String(x.date).slice(0,7)));
   const done=new Set(); db.journal.forEach(x=>{if(x.assetId) (x.months||[x.dep]).forEach(m=>done.add(x.assetId+'|'+m));});
-  return (db.assets||[]).map(a=>{
+  return (db.assets||[]).filter(pick).map(a=>{
     let acc=depOf(a), sum=0; const used=[];
     if(!a.stopped) months.forEach(m=>{
       if(m<a.start||done.has(a.id+'|'+m)||manual.has(a.accum+'|'+m)) return;
@@ -230,7 +232,7 @@ function pushDepEntry(due,date,label){
     db.journal.push({code:Number(code),debit,credit,a1:n,a2:'',a3:'',a4:'',a5:n,search:`${code}- ${n}`,assetId:a.id,dep:months[0],months,cc:a.cc||'',desc:`إهلاك ${a.name} - ${label}`,date,month:date.slice(0,7),type:'تسوية',entry,balance:r2(debit-credit),invoice:''});}));
 }
 function postDepreciation(months,date,label){
-  const due=depDue(months); if(!due.length) return toast('مفيش إهلاك مستحق للفترة دي');
+  const due=depDue(months,inScope); if(!due.length) return toast('مفيش إهلاك مستحق للفترة دي');
   const total=r2(due.reduce((t,x)=>t+x.amt,0));
   if(!confirm(`إنشاء قيد إهلاك ${label} بتاريخ ${date} بمبلغ ${fmt(total)}؟`)) return;
   pushDepEntry(due,date,label); save(); renderModule('assets'); toast('تم إنشاء قيد الإهلاك');
@@ -287,13 +289,16 @@ function renderModule(v){
     const sub=box.parentElement.dataset.sub||'', show=k=>!sub||sub===k;
     const form=formPanel('أصل جديد',`<select id="aGroup"><option value="">مجموعة الأصل</option>${opts(assetGroups(),g=>g.name)}</select><input id="aName" placeholder="اسم الأصل"><input id="aCost" type="number" min="0" placeholder="التكلفة"><input id="aSalvage" type="number" min="0" placeholder="قيمة الخردة"><input id="aLife" type="number" min="0.5" step="0.5" placeholder="عدد سنوات الإهلاك"><b id="aMonthly">الإهلاك الشهري: —</b><input id="aOpening" type="number" min="0" placeholder="مجمع إهلاك سابق"><label>بداية الإهلاك <input id="aStart" type="month" value="${today().slice(0,7)}"></label><select id="aExp"><option value="">حساب مصروف الإهلاك</option>${opts(leaf('5'),acc)}</select><select id="aAcc"><option value="">حساب مجمع الإهلاك</option>${opts(leaf('113'),acc)}</select><select id="aCc"><option value="">بدون مركز تكلفة</option>${opts(db.costCenters||[],c=>c.name)}</select><button class="gold-btn" id="aAdd">إضافة</button>`);
     const register=moduleTable('سجل الأصول',['الأصل','المجموعة','التكلفة','الإهلاك الشهري','مجمع الإهلاك','الصافي',''],list.map(a=>[esc(a.name),esc(assetGroups().find(g=>g.code===a.group)?.name||''),a.cost,r2((a.cost-a.salvage)/a.life),depOf(a),r2(a.cost-depOf(a)),`<button class="soft-btn" data-stop="${esc(a.id)}">${a.stopped?'تشغيل الإهلاك':'إيقاف الإهلاك'}</button> ${delBtn('assets',a.id)}`]));
-    const posting=formPanel('قيد شهري',`<input id="dMonth" type="month" value="${today().slice(0,7)}"><button class="gold-btn" id="dPost">إنشاء قيد الشهر</button>`)
+    const groups=assetGroups(), custom=new Set((db.assetGroups||[]).map(g=>g.code)), accName=c=>`${c} - ${accountMap().get(String(c))?.name||''}`;
+    if(depScope&&!list.some(inScope)) depScope='';
+    const posting=formPanel('القيد على',`<select id="dScope"><option value="">كل الأصول</option><optgroup label="مجموعة">${groups.filter(g=>list.some(a=>a.group===g.code)).map(g=>`<option value="g:${esc(g.code)}">${esc(g.name)}</option>`).join('')}</optgroup><optgroup label="أصل واحد">${list.map(a=>`<option value="a:${esc(a.id)}">${esc(a.name)}</option>`).join('')}</optgroup></select>`)
+      +moduleTable('الأصول المعرّفة',['الأصل','المجموعة','التكلفة','الإهلاك الشهري','مجمع الإهلاك','الصافي'],list.filter(inScope).map(a=>[esc(a.name),esc(groups.find(g=>g.code===a.group)?.name||''),a.cost,r2((a.cost-a.salvage)/a.life),depOf(a),r2(a.cost-depOf(a))]))
+      +formPanel('قيد شهري',`<input id="dMonth" type="month" value="${today().slice(0,7)}"><button class="gold-btn" id="dPost">إنشاء قيد الشهر</button>`)
       +formPanel('قيد سنوي مجمع (آخر السنة)',`<input id="dYear" type="number" min="2000" value="${today().slice(0,4)}"><button class="gold-btn" id="dPostYear">إنشاء قيد السنة</button>`)
       +formPanel('الترحيل التلقائي (آخر يوم من كل شهر)',`<span>${db.depAuto?`مفعّل من ${db.depAuto.from}`:'غير مفعّل'}</span><button class="gold-btn" id="dAuto">${db.depAuto?'إيقاف الترحيل التلقائي':'تفعيل الترحيل التلقائي'}</button>`)
       +formPanel('البدء على نضافة',`<button class="soft-btn" id="dWipe">مسح قيود الإهلاك القديمة</button>`);
     const recon=moduleTable('مطابقة سجل الأصول مع القيود',['المجموعة','تكلفة القيود','تكلفة السجل','الفرق','مجمع القيود','مجمع السجل','الفرق'],assetGroups().map(g=>{const bal=c=>db.journal.filter(x=>String(x.code)===String(c)).reduce((t,x)=>t+Number(x.debit||0)-Number(x.credit||0),0), mine=list.filter(a=>a.group===g.code), c1=r2(bal(g.asset)), c2=r2(mine.reduce((t,a)=>t+a.cost,0)), d1=r2(-bal(g.accum)), d2=r2(mine.reduce((t,a)=>t+depOf(a),0)); return [esc(g.name),c1,c2,r2(c1-c2),d1,d2,r2(d1-d2)];}))
       +accountsTable('تكلفة الأصول (من القيود)',cost)+accountsTable('مجمع الإهلاك (من القيود)',dep);
-    const groups=assetGroups(), custom=new Set((db.assetGroups||[]).map(g=>g.code)), accName=c=>`${c} - ${accountMap().get(String(c))?.name||''}`;
     const used=new Set(groups.map(g=>String(g.asset)));
     const grp=formPanel('مجموعة أصول جديدة',`<input id="gName" placeholder="اسم المجموعة"><select id="gAsset"><option value="">حساب الأصل</option>${opts([...leaf('111'),...leaf('112')].filter(a=>!used.has(String(a.code))),acc)}</select><select id="gAcc"><option value="">حساب مجمع الإهلاك</option>${opts(leaf('113'),acc)}</select><select id="gExp"><option value="">حساب مصروف الإهلاك</option>${opts(leaf('5'),acc)}</select><button class="gold-btn" id="gAdd">إضافة</button>`)
       +moduleTable('مجموعات الأصول',['المجموعة','حساب الأصل','حساب المجمع','حساب المصروف','عدد الأصول',''],groups.map(g=>[esc(g.name),esc(accName(g.asset)),esc(accName(g.accum)),esc(accName(g.expense)),list.filter(a=>a.group===g.code).length,custom.has(g.code)?`<button class="soft-btn" data-gdel="${esc(g.code)}">حذف</button>`:'من دليل الحسابات']));
@@ -308,6 +313,7 @@ function renderModule(v){
       q('dPostYear').onclick=()=>{const y=val('dYear'); if(!/^\d{4}$/.test(y)||y>today().slice(0,4)) return toast('اختار سنة صحيحة'); postDepreciation(Array.from({length:12},(_,i)=>`${y}-${String(i+1).padStart(2,'0')}`),`${y}-12-31`,`سنة ${y}`);};
       q('dAuto').onclick=()=>{ if(db.depAuto){db.depAuto=null; done(); return;} if(!confirm('تفعيل الترحيل التلقائي من الشهر الحالي؟')) return; db.depAuto={from:today().slice(0,7)}; save(); autoDepreciate(); renderModule(v);};
       q('dWipe').onclick=wipeOldDepreciation;
+      q('dScope').value=depScope; q('dScope').onchange=e=>{depScope=e.target.value; renderModule(v);};
     }
     box.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>{const a=list.find(x=>x.id===b.dataset.stop); if(!confirm(a.stopped?'تشغيل الإهلاك؟':'إيقاف الإهلاك لهذا الأصل؟')) return; a.stopped=!a.stopped; done();});
     if(show('def')){
