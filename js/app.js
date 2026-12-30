@@ -60,6 +60,7 @@ async function hydrateFromFirestore(){
       db.journal=journal;
       for(const k of ['costCenters','items','stockMoves','assets']) db[k]=Array.isArray(cloud[k])?cloud[k]:[];
       db.depAuto=cloud.depAuto||null;
+      db.assetGroups=Array.isArray(cloud.assetGroups)?cloud.assetGroups:[];
       db.customers=Array.isArray(cloud.customers)?cloud.customers.map(x=>({...x})):[];
       db.salesOrders=Array.isArray(cloud.salesOrders)?cloud.salesOrders.map(x=>({...x})):[];
       db.invoices=Array.isArray(cloud.invoices)?cloud.invoices.map(x=>({...x})):[];
@@ -111,6 +112,7 @@ if(!window.__realtimeSyncStarted){
     db.journal=journal;
     for(const k of ['costCenters','items','stockMoves','assets']) db[k]=Array.isArray(cloud[k])?cloud[k]:[];
       db.depAuto=cloud.depAuto||null;
+      db.assetGroups=Array.isArray(cloud.assetGroups)?cloud.assetGroups:[];
     db.customers=Array.isArray(cloud.customers)?cloud.customers.map(x=>({...x})):[];
     db.salesOrders=Array.isArray(cloud.salesOrders)?cloud.salesOrders.map(x=>({...x})):[];
     db.invoices=Array.isArray(cloud.invoices)?cloud.invoices.map(x=>({...x})):[];
@@ -155,7 +157,7 @@ function showConflict(){
 }
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(db));}catch(err){console.warn('Local cache unavailable',err);}
-  const payload={costCenters:db.costCenters||[],items:db.items||[],stockMoves:db.stockMoves||[],assets:db.assets||[],depAuto:db.depAuto||null,accounts:db.accounts,journal:db.journal,customers:db.customers||[],salesOrders:db.salesOrders||[],invoices:db.invoices||[],collections:db.collections||[],adminAffairs:(typeof window.__adminGetState==='function'?window.__adminGetState():window.__adminCloudSeed||null),updatedBy:firebaseUser.uid,updatedAt:new Date().toISOString()};
+  const payload={costCenters:db.costCenters||[],items:db.items||[],stockMoves:db.stockMoves||[],assets:db.assets||[],depAuto:db.depAuto||null,assetGroups:db.assetGroups||[],accounts:db.accounts,journal:db.journal,customers:db.customers||[],salesOrders:db.salesOrders||[],invoices:db.invoices||[],collections:db.collections||[],adminAffairs:(typeof window.__adminGetState==='function'?window.__adminGetState():window.__adminCloudSeed||null),updatedBy:firebaseUser.uid,updatedAt:new Date().toISOString()};
   if(conflictLocked){showConflict();return false;}
   payload.journal=db.journal.map(x=>({...x}));
   saveChain=saveChain.then(async()=>{
@@ -203,7 +205,7 @@ function assetGroups(){
   const leaves=p=>db.accounts.filter(a=>String(a.code).startsWith(p)&&isLeaf(a));
   const key=n=>String(n||'').replace(/مجمع|مصروفات|اهلاكات|إهلاكات|اهلاك|إهلاك/g,'').replace(/[أإآ]/g,'ا').trim();
   const acc=leaves('113'), exp=leaves('53406');
-  return leaves('11102').map(a=>({code:String(a.code),name:a.name,accum:acc.find(x=>key(x.name)===key(a.name))?.code,expense:exp.find(x=>key(x.name)===key(a.name))?.code})).filter(g=>g.accum&&g.expense);
+  return leaves('11102').map(a=>({code:String(a.code),asset:String(a.code),name:a.name,accum:acc.find(x=>key(x.name)===key(a.name))?.code,expense:exp.find(x=>key(x.name)===key(a.name))?.code})).filter(g=>g.accum&&g.expense).concat(db.assetGroups||[]);
 }
 const monthEnd=m=>{const [y,n]=m.split('-').map(Number); return `${m}-${String(new Date(y,n,0).getDate()).padStart(2,'0')}`;};
 // الأقساط المستحقة للشهور المطلوبة (كل أصل + شهر يُقيَّد مرة واحدة فقط)
@@ -289,9 +291,18 @@ function renderModule(v){
       +formPanel('قيد سنوي مجمع (آخر السنة)',`<input id="dYear" type="number" min="2000" value="${today().slice(0,4)}"><button class="gold-btn" id="dPostYear">إنشاء قيد السنة</button>`)
       +formPanel('الترحيل التلقائي (آخر يوم من كل شهر)',`<span>${db.depAuto?`مفعّل من ${db.depAuto.from}`:'غير مفعّل'}</span><button class="gold-btn" id="dAuto">${db.depAuto?'إيقاف الترحيل التلقائي':'تفعيل الترحيل التلقائي'}</button>`)
       +formPanel('البدء على نضافة',`<button class="soft-btn" id="dWipe">مسح قيود الإهلاك القديمة</button>`);
-    const recon=moduleTable('مطابقة سجل الأصول مع القيود',['المجموعة','تكلفة القيود','تكلفة السجل','الفرق','مجمع القيود','مجمع السجل','الفرق'],assetGroups().map(g=>{const bal=c=>db.journal.filter(x=>String(x.code)===String(c)).reduce((t,x)=>t+Number(x.debit||0)-Number(x.credit||0),0), mine=list.filter(a=>a.group===g.code), c1=r2(bal(g.code)), c2=r2(mine.reduce((t,a)=>t+a.cost,0)), d1=r2(-bal(g.accum)), d2=r2(mine.reduce((t,a)=>t+depOf(a),0)); return [esc(g.name),c1,c2,r2(c1-c2),d1,d2,r2(d1-d2)];}))
+    const recon=moduleTable('مطابقة سجل الأصول مع القيود',['المجموعة','تكلفة القيود','تكلفة السجل','الفرق','مجمع القيود','مجمع السجل','الفرق'],assetGroups().map(g=>{const bal=c=>db.journal.filter(x=>String(x.code)===String(c)).reduce((t,x)=>t+Number(x.debit||0)-Number(x.credit||0),0), mine=list.filter(a=>a.group===g.code), c1=r2(bal(g.asset)), c2=r2(mine.reduce((t,a)=>t+a.cost,0)), d1=r2(-bal(g.accum)), d2=r2(mine.reduce((t,a)=>t+depOf(a),0)); return [esc(g.name),c1,c2,r2(c1-c2),d1,d2,r2(d1-d2)];}))
       +accountsTable('تكلفة الأصول (من القيود)',cost)+accountsTable('مجمع الإهلاك (من القيود)',dep);
-    box.innerHTML=(show('def')?form+register:'')+(show('dep')?posting:'')+(show('rep')?recon:'');
+    const groups=assetGroups(), custom=new Set((db.assetGroups||[]).map(g=>g.code)), accName=c=>`${c} - ${accountMap().get(String(c))?.name||''}`;
+    const used=new Set(groups.map(g=>String(g.asset)));
+    const grp=formPanel('مجموعة أصول جديدة',`<input id="gName" placeholder="اسم المجموعة"><select id="gAsset"><option value="">حساب الأصل</option>${opts([...leaf('111'),...leaf('112')].filter(a=>!used.has(String(a.code))),acc)}</select><select id="gAcc"><option value="">حساب مجمع الإهلاك</option>${opts(leaf('113'),acc)}</select><select id="gExp"><option value="">حساب مصروف الإهلاك</option>${opts(leaf('5'),acc)}</select><button class="gold-btn" id="gAdd">إضافة</button>`)
+      +moduleTable('مجموعات الأصول',['المجموعة','حساب الأصل','حساب المجمع','حساب المصروف','عدد الأصول',''],groups.map(g=>[esc(g.name),esc(accName(g.asset)),esc(accName(g.accum)),esc(accName(g.expense)),list.filter(a=>a.group===g.code).length,custom.has(g.code)?`<button class="soft-btn" data-gdel="${esc(g.code)}">حذف</button>`:'من دليل الحسابات']));
+    box.innerHTML=(sub==='grp'?grp:'')+(show('def')?form+register:'')+(show('dep')?posting:'')+(show('rep')?recon:'');
+    if(sub==='grp'){
+      q('gAdd').onclick=()=>{const g={code:newId('G'),name:val('gName'),asset:val('gAsset'),accum:val('gAcc'),expense:val('gExp')};
+        if(!g.name||!g.asset||!g.accum||!g.expense||groups.some(x=>x.name===g.name)) return toast('اكتب اسم جديد واختار الحسابات التلاتة'); db.assetGroups=[...(db.assetGroups||[]),g]; done();};
+      box.querySelectorAll('[data-gdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.gdel; if(list.some(a=>a.group===id)) return toast('المجموعة عليها أصول'); if(!confirm('حذف المجموعة؟')) return; db.assetGroups=db.assetGroups.filter(g=>g.code!==id); done();});
+    }
     if(show('dep')){
       q('dPost').onclick=()=>{const m=val('dMonth'); if(!m||m>today().slice(0,7)) return toast('اختار شهر صحيح (مش في المستقبل)'); postDepreciation([m],monthEnd(m),m);};
       q('dPostYear').onclick=()=>{const y=val('dYear'); if(!/^\d{4}$/.test(y)||y>today().slice(0,4)) return toast('اختار سنة صحيحة'); postDepreciation(Array.from({length:12},(_,i)=>`${y}-${String(i+1).padStart(2,'0')}`),`${y}-12-31`,`سنة ${y}`);};
