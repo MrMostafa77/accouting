@@ -311,6 +311,3 @@ body.light .fin-group summary{color:#8a6114}
 #inventory[data-sub="moves"] .module-body>:not(:nth-child(4)),
 #inventory[data-sub="count"] .module-body>:not(:nth-child(2)),
 #inventory[data-sub="rep"] .module-body>:not(:nth-child(2)):not(:nth-child(5)),
-#assets[data-sub="def"] .module-body>:not(:nth-child(1)):not(:nth-child(3)),
-#assets[data-sub="dep"] .module-body>:not(:nth-child(2)):not(:nth-child(5)),
-#assets[data-sub="rep"] .module-body>:nth-child(-n+2){display:none}
