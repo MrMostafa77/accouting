@@ -256,7 +256,8 @@ function wipeOldDepreciation(){
 // الترحيل التلقائي: يعمل فقط بعد تفعيله، لكل شهر انتهى من تاريخ التفعيل
 function autoDepreciate(){
   if(!cloudStamp||conflictLocked||!db.depAuto?.from) return 0;
-  let [y,m]=db.depAuto.from.split('-').map(Number), count=0;
+  const first=db.depAuto.past?(db.assets||[]).map(a=>a.start).filter(x=>x&&x<db.depAuto.from).sort()[0]:null;
+  let [y,m]=(first||db.depAuto.from).split('-').map(Number), count=0;
   for(;;){
     const month=`${y}-${String(m).padStart(2,'0')}`; if(monthEnd(month)>today()) break;
     const due=depDue([month]); if(due.length){ pushDepEntry(due,monthEnd(month),month); count++; }
@@ -295,7 +296,7 @@ function renderModule(v){
       +moduleTable('الأصول المعرّفة',['الأصل','المجموعة','التكلفة','الإهلاك الشهري','مجمع الإهلاك','الصافي'],list.filter(inScope).map(a=>[esc(a.name),esc(groups.find(g=>g.code===a.group)?.name||''),a.cost,r2((a.cost-a.salvage)/a.life),depOf(a),r2(a.cost-depOf(a))]))
       +formPanel('قيد شهري',`<input id="dMonth" type="month" value="${today().slice(0,7)}"><button class="gold-btn" id="dPost">إنشاء قيد الشهر</button>`)
       +formPanel('قيد سنوي مجمع (آخر السنة)',`<input id="dYear" type="number" min="2000" value="${today().slice(0,4)}"><button class="gold-btn" id="dPostYear">إنشاء قيد السنة</button>`)
-      +formPanel('الترحيل التلقائي (آخر يوم من كل شهر)',`<span>${db.depAuto?`مفعّل من ${db.depAuto.from}`:'غير مفعّل'}</span><button class="gold-btn" id="dAuto">${db.depAuto?'إيقاف الترحيل التلقائي':'تفعيل الترحيل التلقائي'}</button>`)
+      +formPanel('الترحيل التلقائي (آخر يوم من كل شهر)',`<span>${db.depAuto?db.depAuto.past?'مفعّل من تاريخ بداية كل أصل':`مفعّل من ${db.depAuto.from}`:'غير مفعّل'}</span><button class="gold-btn" id="dAuto">${db.depAuto?'إيقاف الترحيل التلقائي':'تفعيل الترحيل التلقائي'}</button>`)
       +formPanel('البدء على نضافة',`<button class="soft-btn" id="dWipe">مسح قيود الإهلاك القديمة</button>`);
     const recon=moduleTable('مطابقة سجل الأصول مع القيود',['المجموعة','تكلفة القيود','تكلفة السجل','الفرق','مجمع القيود','مجمع السجل','الفرق'],assetGroups().map(g=>{const bal=c=>db.journal.filter(x=>String(x.code)===String(c)).reduce((t,x)=>t+Number(x.debit||0)-Number(x.credit||0),0), mine=list.filter(a=>a.group===g.code), c1=r2(bal(g.asset)), c2=r2(mine.reduce((t,a)=>t+a.cost,0)), d1=r2(-bal(g.accum)), d2=r2(mine.reduce((t,a)=>t+depOf(a),0)); return [esc(g.name),c1,c2,r2(c1-c2),d1,d2,r2(d1-d2)];}))
       +accountsTable('تكلفة الأصول (من القيود)',cost)+accountsTable('مجمع الإهلاك (من القيود)',dep);
@@ -311,7 +312,7 @@ function renderModule(v){
     if(show('dep')){
       q('dPost').onclick=()=>{const m=val('dMonth'); if(!m||m>today().slice(0,7)) return toast('اختار شهر صحيح (مش في المستقبل)'); postDepreciation([m],monthEnd(m),m);};
       q('dPostYear').onclick=()=>{const y=val('dYear'); if(!/^\d{4}$/.test(y)||y>today().slice(0,4)) return toast('اختار سنة صحيحة'); postDepreciation(Array.from({length:12},(_,i)=>`${y}-${String(i+1).padStart(2,'0')}`),`${y}-12-31`,`سنة ${y}`);};
-      q('dAuto').onclick=()=>{ if(db.depAuto){db.depAuto=null; done(); return;} if(!confirm('تفعيل الترحيل التلقائي من الشهر الحالي؟')) return; db.depAuto={from:today().slice(0,7)}; save(); autoDepreciate(); renderModule(v);};
+      q('dAuto').onclick=()=>{ if(db.depAuto){db.depAuto=null; done(); return;} if(!confirm('تفعيل الترحيل التلقائي؟')) return; const past=confirm('ترحيل الشهور السابقة كمان من تاريخ بداية كل أصل؟\n(موافق = قيد لكل شهر فات، إلغاء = من الشهر الحالي فقط)'); db.depAuto={from:today().slice(0,7),past}; save(); autoDepreciate(); renderModule(v);};
       q('dWipe').onclick=wipeOldDepreciation;
       q('dScope').value=depScope; q('dScope').onchange=e=>{depScope=e.target.value; renderModule(v);};
     }
@@ -337,7 +338,10 @@ function renderModule(v){
   }
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=b.dataset.del,id=b.dataset.id;
     if(k==='items'&&(db.stockMoves||[]).some(m=>m.itemId===id)) return toast('الصنف عليه حركة ومينفعش يتحذف');
-    if(k==='assets'&&db.journal.some(x=>x.assetId===id)) return toast('الأصل عليه قيود إهلاك');
+    if(k==='assets'&&db.journal.some(x=>x.assetId===id)){ const rows=db.journal.filter(x=>x.assetId===id), total=r2(rows.reduce((t,x)=>t+Number(x.debit||0),0));
+      if(!confirm(`حذف الأصل ومعاه قيود إهلاكه هو فقط (${fmt(total)})؟\nقيد الشراء مش هيتمسح. هتنزل نسخة احتياطية.`)) return;
+      const link=document.createElement('a'); link.href=URL.createObjectURL(new Blob([JSON.stringify({asset:db.assets.find(a=>a.id===id),rows},null,1)],{type:'application/json'})); link.download=`asset-backup-${today()}.json`; link.click();
+      db.journal=db.journal.filter(x=>x.assetId!==id); db.assets=db.assets.filter(a=>a.id!==id); done(); return; }
     if(k==='costCenters'&&db.journal.some(x=>x.cc===id)) return toast('المركز مربوط بقيود');
     if(k==='stockMoves'){const m=db.stockMoves.find(x=>x.id===id); if(m.type==='in'&&stockOf(m.itemId)<m.qty) return toast('الحذف هيخلي الرصيد بالسالب');}
     if(!confirm('تأكيد الحذف؟')) return; db[k]=db[k].filter(x=>x.id!==id); done();});
