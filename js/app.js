@@ -258,6 +258,14 @@ function sellAsset(a,date){
   if(date<(a.useDate||a.purchaseDate||a.start+'-01')) return toast('تاريخ البيع قبل تاريخ الاستخدام');
   return setSale(a,date);
 }
+// مسح قيود إهلاك أصل واحد (الأصل نفسه يفضل)، ويتوقف إهلاكه حتى لا يُرحَّل تلقائيًا من جديد
+function wipeAsset(a){
+  const rows=db.journal.filter(x=>x.assetId===a.id); if(!rows.length){ toast('الأصل ده مالوش قيود إهلاك'); return false; }
+  const total=r2(rows.reduce((t,x)=>t+Number(x.debit||0),0));
+  if(!confirm(`مسح قيود إهلاك «${a.name}» فقط (${fmt(total)})؟\nالأصل هيفضل، وإهلاكه هيقف لحد ما تدوس «تشغيل الإهلاك». هتنزل نسخة احتياطية.`)) return false;
+  const link=document.createElement('a'); link.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,1)],{type:'application/json'})); link.download=`asset-depreciation-backup-${today()}.json`; link.click();
+  db.journal=db.journal.filter(x=>x.assetId!==a.id); a.stopped=true; return true;
+}
 // مسح قيود الإهلاك القديمة: القيد الذي كل سطوره على المجمع أو مصروف الإهلاك فقط (حتى لا يختل توازن قيد)
 function oldDepEntries(){
   const dep=c=>/^(113|53406)/.test(String(c)), by=new Map();
@@ -310,7 +318,7 @@ function renderModule(v){
     const cost=[...moduleBalances('111'),...moduleBalances('112')], dep=moduleBalances('113',-1);
     const sub=box.parentElement.dataset.sub||'', show=k=>!sub||sub===k;
     const form=formPanel('أصل جديد',`<select id="aGroup"><option value="">مجموعة الأصل</option>${opts(assetGroups(),g=>g.name)}</select><input id="aName" placeholder="اسم الأصل"><input id="aCost" type="number" min="0" placeholder="التكلفة"><input id="aSalvage" type="number" min="0" placeholder="قيمة الخردة"><input id="aLife" type="number" min="0.5" step="0.5" placeholder="عدد سنوات الإهلاك"><b id="aMonthly">الإهلاك الشهري: —</b><input id="aOpening" type="number" min="0" placeholder="مجمع إهلاك سابق"><label>تاريخ الشراء <input id="aBuy" type="date"></label><label>تاريخ الاستخدام <input id="aUse" type="date"></label><select id="aExp"><option value="">حساب مصروف الإهلاك</option>${opts(leaf('5'),acc)}</select><select id="aAcc"><option value="">حساب مجمع الإهلاك</option>${opts(leaf('113'),acc)}</select><select id="aCc"><option value="">بدون مركز تكلفة</option>${opts(db.costCenters||[],c=>c.name)}</select><button class="gold-btn" id="aAdd">إضافة</button>`);
-    const register=moduleTable('سجل الأصول',['الأصل','المجموعة','تاريخ الشراء','تاريخ الاستخدام','تاريخ البيع','التكلفة','الإهلاك الشهري','مجمع الإهلاك','الصافي',''],list.map(a=>[esc(a.name),esc(assetGroups().find(g=>g.code===a.group)?.name||''),esc(a.purchaseDate||'—'),esc(a.useDate||a.start),esc(a.saleDate||'—'),a.cost,r2((a.cost-a.salvage)/a.life),depOf(a),r2(a.cost-depOf(a)),`<button class="soft-btn" data-dup="${esc(a.id)}">تكرار</button> <button class="soft-btn" data-sell="${esc(a.id)}">${a.saleDate?'إلغاء البيع':'بيع'}</button> <button class="soft-btn" data-stop="${esc(a.id)}">${a.stopped?'تشغيل الإهلاك':'إيقاف الإهلاك'}</button> ${delBtn('assets',a.id)}`]));
+    const register=moduleTable('سجل الأصول',['الأصل','المجموعة','تاريخ الشراء','تاريخ الاستخدام','تاريخ البيع','التكلفة','الإهلاك الشهري','مجمع الإهلاك','الصافي',''],list.map(a=>[esc(a.name),esc(assetGroups().find(g=>g.code===a.group)?.name||''),esc(a.purchaseDate||'—'),esc(a.useDate||a.start),esc(a.saleDate||'—'),a.cost,r2((a.cost-a.salvage)/a.life),depOf(a),r2(a.cost-depOf(a)),`<button class="soft-btn" data-dup="${esc(a.id)}">تكرار</button> <button class="soft-btn" data-wipe="${esc(a.id)}">مسح قيود الإهلاك</button> <button class="soft-btn" data-sell="${esc(a.id)}">${a.saleDate?'إلغاء البيع':'بيع'}</button> <button class="soft-btn" data-stop="${esc(a.id)}">${a.stopped?'تشغيل الإهلاك':'إيقاف الإهلاك'}</button> ${delBtn('assets',a.id)}`]));
     const groups=assetGroups(), custom=new Set((db.assetGroups||[]).map(g=>g.code)), accName=c=>`${c} - ${accountMap().get(String(c))?.name||''}`;
     if(depScope&&!list.some(inScope)) depScope='';
     const posting=formPanel('القيد على',`<select id="dScope"><option value="">كل الأصول</option><optgroup label="مجموعة">${groups.filter(g=>list.some(a=>a.group===g.code)).map(g=>`<option value="g:${esc(g.code)}">${esc(g.name)}</option>`).join('')}</optgroup><optgroup label="أصل واحد">${list.map(a=>`<option value="a:${esc(a.id)}">${esc(a.name)}</option>`).join('')}</optgroup></select>`)
@@ -342,6 +350,7 @@ function renderModule(v){
     box.querySelectorAll('[data-dup]').forEach(b=>b.onclick=()=>{const a=list.find(x=>x.id===b.dataset.dup);
       Object.entries({aGroup:a.group||'',aName:a.name,aCost:a.cost,aSalvage:a.salvage,aLife:a.life/12,aOpening:a.opening||0,aBuy:a.purchaseDate||'',aUse:a.useDate||'',aExp:a.expense,aAcc:a.accum,aCc:a.cc||''}).forEach(([id,v])=>q(id).value=v);
       q('aCost').dispatchEvent(new Event('input')); q('aName').focus(); q('aName').scrollIntoView({block:'center'}); toast('عدّل اللي محتاجه ودوس إضافة');});
+    box.querySelectorAll('[data-wipe]').forEach(b=>b.onclick=()=>{const a=list.find(x=>x.id===b.dataset.wipe); if(wipeAsset(a)) done();});
     box.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{const a=list.find(x=>x.id===b.dataset.sell);
       if(a.saleDate){ if(confirm('إلغاء بيع الأصل؟ الإهلاك هيرجع يتحسب.')&&setSale(a,null)) done(); return; }
       $('#modal').innerHTML=`<h3>بيع: ${esc(a.name)}</h3><label>تاريخ البيع <input type="date" id="sDate" value="${today()}"></label><div class="modal-foot"><button class="soft-btn" id="sNo">إلغاء</button><button class="gold-btn" id="sOk">تأكيد البيع</button></div>`;
