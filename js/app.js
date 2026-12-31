@@ -1712,3 +1712,24 @@ function empGet(){const o={...employeeDefaults};Object.keys(o).forEach(k=>{const
   const old=document.querySelector('#customers [onclick="openCustomerModal()"]');
   if(old){ old.removeAttribute('onclick'); old.addEventListener('click',()=>page('add')); }
 })();
+
+/* ===== استيراد بيانات البرنامج القديم (يستبدل الشجرة والقيود بعد نسخة احتياطية) ===== */
+(function(){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='.json'; inp.hidden=true;
+  const btn=document.createElement('button'); btn.type='button'; btn.className='gold-btn'; btn.textContent='استيراد البيانات القديمة';
+  btn.style.cssText='position:fixed;left:16px;bottom:16px;z-index:50';
+  btn.onclick=()=>inp.click();
+  inp.onchange=async()=>{
+    const f=inp.files[0]; inp.value=''; if(!f) return;
+    let d; try{ d=JSON.parse(await f.text()); }catch(e){ alert('الملف غير صالح'); return; }
+    if(d.importType!=='old-system'||!Array.isArray(d.accounts)||!Array.isArray(d.journal)){ alert('ليس ملف الاستيراد'); return; }
+    if(!confirm(`سيتم استبدال الشجرة (${db.accounts.length}) والقيود (${db.journal.length} سطر) بـ ${d.accounts.length} حساب و ${d.journal.length} سطر. هيتنزل ملف نسخة احتياطية أولاً. متابعة؟`)) return;
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));
+    a.download='backup-before-import-'+Date.now()+'.json'; document.body.appendChild(a); a.click(); a.remove();
+    if(!confirm('اتأكد إن ملف النسخة الاحتياطية نزل على جهازك. أكمل الاستبدال؟')) return;
+    db.accounts=d.accounts; db.journal=d.journal; db.depAuto=null;
+    const have=db.costCenters||[]; db.costCenters=[...have,...(d.costCenters||[]).filter(c=>!have.some(x=>x.id===c.id))];
+    const before=cloudStamp; if(save()){ saveChain.then(()=>{ if(cloudStamp===before){ alert('فشل الحفظ على السحابة. لم يتم الاستيراد، أعد تحميل الصفحة.'); return; } alert('انتهى الاستيراد. ستتم إعادة تحميل الصفحة.'); location.reload(); }); }
+  };
+  document.body.append(inp,btn);
+})();
