@@ -581,7 +581,7 @@ function renderJournal(){
  if(currentJournalEntry==null || !groups.some(g=>String(g.entry)===String(currentJournalEntry))) currentJournalEntry=groups[groups.length-1].entry;
  const idx=groups.findIndex(g=>String(g.entry)===String(currentJournalEntry));
  const g=groups[idx], tone=idx%8, nav=$('#journalPager');
- if(nav) nav.innerHTML=`<div class="journal-nav"><div class="journal-nav-pagination"><button class="soft-btn" ${idx===0?'disabled':''} onclick="showJournalEntryByIndex(0)">⏮ ${arEn('الأول','First')}</button><button class="soft-btn" ${idx===0?'disabled':''} onclick="showJournalEntryByIndex(${idx-1})">◀ ${arEn('السابق','Previous')}</button><span class="journal-position">${arEn('رقم القيد','Entry No.')} <strong>#${esc(g.entry)}</strong> <span class="muted">(${idx+1} / ${groups.length})</span></span><button class="soft-btn" ${idx===groups.length-1?'disabled':''} onclick="showJournalEntryByIndex(${idx+1})">${arEn('التالي','Next')} ▶</button><button class="soft-btn" ${idx===groups.length-1?'disabled':''} onclick="showJournalEntryByIndex(${groups.length-1})">${arEn('الأخير','Last')} ⏭</button></div><div class="journal-toolbar-actions"><button class="gold-btn journal-add-entry" onclick="openJournalModal()">＋ ${arEn('إدخال قيد','New Entry')}</button><button class="soft-btn" title="${arEn('طباعة القيد','Print Entry')}" onclick="printJournalEntry('${esc(g.entry)}')">🖨</button><button class="soft-btn" title="${arEn('تصدير Excel','Export Excel')}" onclick="exportJournalExcel('${esc(g.entry)}')">📊</button><button class="soft-btn" title="${arEn('تصدير PDF','Export PDF')}" onclick="exportJournalPDF('${esc(g.entry)}')">📄</button><button class="soft-btn" title="${arEn('تعديل القيد','Edit Entry')}" onclick="openJournalModal('${esc(g.entry)}')">✎</button><button class="soft-btn danger" title="${arEn('حذف القيد','Delete Entry')}" onclick="deleteEntry('${esc(g.entry)}')">⌫</button></div></div>`;
+ if(nav) nav.innerHTML=`<div class="journal-nav"><div class="journal-nav-pagination"><button class="soft-btn" ${idx===0?'disabled':''} onclick="showJournalEntryByIndex(0)">⏮ ${arEn('الأول','First')}</button><button class="soft-btn" ${idx===0?'disabled':''} onclick="showJournalEntryByIndex(${idx-1})">◀ ${arEn('السابق','Previous')}</button><button class="soft-btn" ${idx===groups.length-1?'disabled':''} onclick="showJournalEntryByIndex(${idx+1})">${arEn('التالي','Next')} ▶</button><button class="soft-btn" ${idx===groups.length-1?'disabled':''} onclick="showJournalEntryByIndex(${groups.length-1})">${arEn('الأخير','Last')} ⏭</button><span class="journal-position">${arEn('رقم القيد','Entry No.')} <strong>#${esc(g.entry)}</strong> <span class="muted">(${idx+1} / ${groups.length})</span></span></div><div class="journal-toolbar-actions"><button class="gold-btn journal-add-entry" onclick="openJournalModal()">＋ ${arEn('إدخال قيد','New Entry')}</button><button class="soft-btn" title="${arEn('طباعة القيد','Print Entry')}" onclick="printJournalEntry('${esc(g.entry)}')">🖨</button><button class="soft-btn" title="${arEn('تصدير Excel','Export Excel')}" onclick="exportJournalExcel('${esc(g.entry)}')">📊</button><button class="soft-btn" title="${arEn('تصدير PDF','Export PDF')}" onclick="exportJournalPDF('${esc(g.entry)}')">📄</button><button class="soft-btn" title="${arEn('تعديل القيد','Edit Entry')}" onclick="openJournalModal('${esc(g.entry)}')">✎</button><button class="soft-btn danger" title="${arEn('حذف القيد','Delete Entry')}" onclick="deleteEntry('${esc(g.entry)}')">⌫</button></div></div>`;
  $('#journalSummary').innerHTML=`<div class="journal-current-totals tone-${tone}"><div><span>${arEn('إجمالي مدين القيد','Entry Total Debit')}</span><b class="debit">${fmt(g.debit)}</b></div><div><span>${arEn('إجمالي دائن القيد','Entry Total Credit')}</span><b class="credit">${fmt(g.credit)}</b></div><div class="journal-balance-state"><span>${arEn('حالة القيد','Entry Status')}</span><b class="${Math.abs(g.debit-g.credit)<.005?'balanced-mark':'unbalanced-mark'}">${Math.abs(g.debit-g.credit)<.005?arEn('متوازن','Balanced'):arEn('غير متوازن','Unbalanced')}</b></div></div>`;
  $('#journalBody').innerHTML=g.lines.map((x,i)=>`<tr class="entry-tone tone-${tone}"><td class="num">${i===0?g.entry:''}</td><td>${esc(x.date)}</td><td><button class="link-btn" data-account-code="${esc(x.code)}" onclick="showAccount(${x.code});openView('tree')">${x.code} — ${esc(x.a5||x.search)}</button></td><td>${esc(x.desc)}</td><td>${esc(x.invoice||'—')}</td><td class="debit num">${x.debit?fmt(x.debit):'—'}</td><td class="credit num">${x.credit?fmt(x.credit):'—'}</td></tr>`).join('');
 }
@@ -1491,6 +1491,39 @@ function init(){
 };updateDateTime();setInterval(updateDateTime,1000);
 }
 init();
+
+/* ===== بحث القيود + تبويبات الشاشات المفتوحة ===== */
+(function(){
+  const sec=$('#journal'), bar=document.createElement('div'); bar.className='panel j-search';
+  bar.innerHTML='<input id="jsNo" placeholder="رقم القيد"><input id="jsAcc" placeholder="رقم الحساب أو اسمه"><label>من <input id="jsFrom" type="date"></label><label>إلى <input id="jsTo" type="date"></label><button class="soft-btn" id="jsClear">مسح</button><div id="jsOut"></div>';
+  $('#journalSummary').before(bar);
+  const run=()=>{
+    const no=$('#jsNo').value.trim().toLowerCase(), acc=$('#jsAcc').value.trim(), from=$('#jsFrom').value, to=$('#jsTo').value, out=$('#jsOut');
+    if(!no&&!acc&&!from&&!to){ out.innerHTML=''; return; }
+    const names=accountMap();
+    const found=entryGroups().filter(g=>g.lines.some(x=>{
+      const d=String(x.date||''), name=names.get(String(x.code))?.name||x.a5||'';
+      return (!no||String(g.entry)===no||String(x.ref||'').toLowerCase().includes(no))&&(!acc||String(x.code).startsWith(acc)||name.includes(acc))&&(!from||d>=from)&&(!to||d<=to);
+    }));
+    out.innerHTML=`<p>النتائج: ${found.length} قيد</p><div class="j-results">${found.map(g=>`<button type="button" data-e="${esc(g.entry)}"><b>#${esc(g.entry)}</b> ${esc(g.lines[0].ref||'')} — ${esc(g.lines[0].date)} — ${fmt(g.debit)} — ${esc(g.lines[0].desc||'')}</button>`).join('')}</div>`;
+  };
+  bar.addEventListener('input',run);
+  $('#jsClear').onclick=()=>{ bar.querySelectorAll('input').forEach(i=>i.value=''); run(); };
+  $('#jsOut').addEventListener('click',e=>{ const b=e.target.closest('[data-e]'); if(!b) return; window.__jt=''; currentJournalEntry=b.dataset.e; renderJournal(); $('#journalPager').scrollIntoView({behavior:'smooth'}); });
+
+  const tabs=document.createElement('div'); tabs.className='view-tabs'; document.querySelector('header.top').after(tabs);
+  const open=new Map(); let active='';
+  const draw=()=>{ tabs.innerHTML=[...open].map(([id,t])=>`<span class="view-tab${id===active?' on':''}"><button type="button" data-go="${id}">${esc(t)}</button><button type="button" data-x="${id}" title="إغلاق">×</button></span>`).join(''); };
+  const sync=()=>{ const v=document.querySelector('.view.active'); if(!v) return; active=v.id; open.set(v.id,$('#title').textContent||v.id); draw(); };
+  let t; const mo=new MutationObserver(()=>{ clearTimeout(t); t=setTimeout(sync,0); });
+  $$('.view').forEach(v=>mo.observe(v,{attributes:true,attributeFilter:['class']}));
+  tabs.addEventListener('click',e=>{
+    const go=e.target.closest('[data-go]'), x=e.target.closest('[data-x]');
+    if(go) openView(go.dataset.go);
+    else if(x&&open.size>1){ open.delete(x.dataset.x); if(x.dataset.x===active) openView([...open.keys()].pop()); else draw(); }
+  });
+  sync();
+})();
 
 /* ===== تبويب العملاء والمبيعات: إضافة عميل (من الشجرة) / عقد العميل / تقارير عميل ===== */
 (function(){
