@@ -1674,3 +1674,41 @@ function empGet(){const o={...employeeDefaults};Object.keys(o).forEach(k=>{const
  window.renderAdminAffairs=()=>renders[active]?.();
  window.openAdminAffairsModule=m=>{toggleSub(true);setModule(m)};
 })();
+
+/* ===== تبويب العملاء والمبيعات: إضافة عميل (من الشجرة) / عقد العميل / تقارير عميل ===== */
+(function(){
+  const nav=document.querySelector('.nav[data-view="customers"]'); if(!nav) return;
+  const sub=document.createElement('div'); sub.className='financial-subnav show';
+  sub.innerHTML='<button data-cust="add">1. إضافة عميل</button><button data-cust="contract">2. عقد العميل</button><button data-cust="reports">3. تقارير عميل</button>';
+  nav.after(sub);
+  // حسابات العملاء الفرعية تحت 124
+  const chartClients=()=>db.accounts.filter(a=>String(a.code).startsWith('124')&&String(a.code).length>3&&isLeaf(a));
+  const linked=a=>db.customers.find(c=>Number(c.accountCode)===Number(a.code));
+  const options=list=>'<option value="">اختر العميل</option>'+list.map(a=>`<option value="${a.code}">${a.code} - ${esc(a.name)}</option>`).join('');
+  function page(k){
+    openView('customers');
+    const box=$('#customerArea'); $$('#customerTabs .report-tab').forEach(x=>x.classList.remove('active'));
+    if(k==='add'){
+      box.innerHTML=`<div class="panel-head"><h3>إضافة عميل</h3></div><div class="form-grid">
+        <div class="field"><label>اسم العميل (من شجرة الحسابات)</label><select id="ncAcc">${options(chartClients().filter(a=>!linked(a)))}</select></div>
+        <div class="field"><label>الرقم الضريبي</label><input id="ncTax"></div><div class="field"><label>الهاتف</label><input id="ncPhone"></div><div class="field"><label>العنوان</label><input id="ncAddr"></div></div>
+        <button class="gold-btn" id="ncSave">حفظ العميل</button>`;
+      $('#ncSave').onclick=()=>{
+        const a=db.accounts.find(x=>String(x.code)===$('#ncAcc').value); if(!a){ toast('اختر العميل'); return; }
+        const used=db.customers.map(c=>Number(String(c.id).replace(/\D/g,''))||0);
+        db.customers.push({id:'CUS-'+String(Math.max(0,...used)+1).padStart(4,'0'),name:a.name,accountCode:a.code,parentCode:Number(String(a.code).slice(0,5)),taxNo:$('#ncTax').value.trim(),phone:$('#ncPhone').value.trim(),address:$('#ncAddr').value.trim()});
+        save(); page('add'); toast('تمت إضافة العميل');
+      };
+    } else if(k==='reports'){
+      box.innerHTML=`<div class="panel-head"><h3>تقارير عميل — كشف حساب</h3></div><div class="field"><label>العميل</label><select id="rcAcc">${options(chartClients())}</select></div><div id="rcOut"></div>`;
+      $('#rcAcc').onchange=()=>{
+        const code=$('#rcAcc').value; let bal=0;
+        const rows=db.journal.filter(x=>String(x.code)===code).sort((a,b)=>String(a.date).localeCompare(String(b.date))||a.entry-b.entry);
+        $('#rcOut').innerHTML=!code?'':`<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>القيد</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${rows.map(x=>{bal+=Number(x.debit||0)-Number(x.credit||0); return `<tr><td>${esc(x.date)}</td><td>${esc(String(x.entry))}</td><td>${esc(x.desc||'')}</td><td class="num">${fmt(x.debit)}</td><td class="num">${fmt(x.credit)}</td><td class="num">${fmt(bal)}</td></tr>`;}).join('')||'<tr><td colspan="6" class="empty">لا توجد حركات</td></tr>'}</tbody></table></div>`;
+      };
+    } else box.innerHTML='<div class="panel-head"><h3>عقد العميل</h3></div><p>في انتظار تحديد بيانات العقد.</p>';
+  }
+  sub.addEventListener('click',e=>{const b=e.target.closest('[data-cust]'); if(b) page(b.dataset.cust);});
+  const old=document.querySelector('#customers [onclick="openCustomerModal()"]');
+  if(old){ old.removeAttribute('onclick'); old.addEventListener('click',()=>page('add')); }
+})();
